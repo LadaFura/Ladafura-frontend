@@ -1,41 +1,60 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../models/paiement_model.dart';
 
-/// Formulaire de saisie du numéro et de choix de l'opérateur pour Mobile Money avec logos officiels.
+/// Marche à suivre du paiement Mobile Money : payer sur le compte de la
+/// pharmacopée, puis déclarer le numéro de transaction reçu par SMS.
 class CommandeMobileMoneyForm extends StatelessWidget {
-  final List<String> operateurs;
-  final String? selectedOperateur;
-  final ValueChanged<String> onOperateurSelected;
+  final List<CompteMobileMoneyModel> comptes;
+  final int? selectedCompteId;
+  final ValueChanged<int> onCompteSelected;
+  final String montantTotalFormate;
   final TextEditingController telephoneController;
+  final TextEditingController referenceController;
   final String? instructions;
 
   const CommandeMobileMoneyForm({
     super.key,
-    required this.operateurs,
-    required this.selectedOperateur,
-    required this.onOperateurSelected,
+    required this.comptes,
+    required this.selectedCompteId,
+    required this.onCompteSelected,
+    required this.montantTotalFormate,
     required this.telephoneController,
+    required this.referenceController,
     this.instructions,
   });
 
-  String? _getLogoAsset(String op) {
-    final lower = op.toLowerCase();
+  String? _logo(String nom) {
+    final lower = nom.toLowerCase();
     if (lower.contains('orange')) {
       return 'assets/images/Orange_small_logo.png';
-    } else if (lower.contains('moov') || lower.contains('malitel')) {
+    }
+    if (lower.contains('moov') || lower.contains('malitel')) {
       return 'assets/images/logo-malitel.png';
-    } else if (lower.contains('wave')) {
+    }
+    if (lower.contains('wave')) {
       return 'assets/images/logo-wave.jpeg';
     }
     return null;
+  }
+
+  Future<void> _copier(BuildContext context, String numero) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: numero));
+    messenger.showSnackBar(const SnackBar(content: Text('Numéro copié.')));
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final titre = (isDark ? AppTextStyles.captionDark : AppTextStyles.caption)
+        .copyWith(fontWeight: FontWeight.bold, fontSize: 13);
+    final selection = comptes.where((c) => c.id == selectedCompteId);
+    final compte = selection.isEmpty ? null : selection.first;
 
     return Container(
       padding: const EdgeInsets.all(AppDimensions.space16),
@@ -46,101 +65,101 @@ class CommandeMobileMoneyForm extends StatelessWidget {
           color: isDark ? AppColors.darkBorder : AppColors.border,
           width: AppDimensions.cardBorderWidth,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.08 : 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Opérateur Mobile Money au Mali',
-            style: (isDark ? AppTextStyles.captionDark : AppTextStyles.caption)
-                .copyWith(fontWeight: FontWeight.bold, fontSize: 13),
-          ),
+          Text('1. Choisissez le compte à payer', style: titre),
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
-            children: operateurs.map((op) {
-              final isOpSelected = selectedOperateur == op;
-              final logoAsset = _getLogoAsset(op);
-
-              return InkWell(
-                onTap: () => onOperateurSelected(op),
-                borderRadius: BorderRadius.circular(12),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isOpSelected
-                        ? primaryColor.withValues(alpha: isDark ? 0.25 : 0.12)
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : Colors.white),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isOpSelected
-                          ? primaryColor
-                          : (isDark
-                              ? AppColors.darkBorder
-                              : const Color(0xFFCBD5E1)),
-                      width: isOpSelected ? 1.6 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (logoAsset != null) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: Image.asset(
-                            logoAsset,
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(
-                              Icons.phone_android_rounded,
-                              size: 20,
-                              color: AppColors.primary,
-                            ),
+            children: comptes.map((c) {
+              final choisi = c.id == selectedCompteId;
+              final logo = _logo(c.nom);
+              return ChoiceChip(
+                selected: choisi,
+                onSelected: (_) => onCompteSelected(c.id),
+                selectedColor: primaryColor.withAlpha(30),
+                avatar: logo == null
+                    ? null
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.asset(
+                          logo,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.phone_android_rounded,
+                            size: 18,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                      ],
-                      Text(
-                        op,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight:
-                              isOpSelected ? FontWeight.bold : FontWeight.w600,
-                          color: isDark ? Colors.white : AppColors.textPrimary,
-                        ),
                       ),
-                      if (isOpSelected) ...[
-                        const SizedBox(width: 6),
-                        Icon(
-                          Icons.check_circle_rounded,
-                          size: 16,
-                          color: primaryColor,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                label: Text(c.nom),
               );
             }).toList(),
           ),
+          if (compte != null) ...[
+            const SizedBox(height: 16),
+            Text('2. Envoyez le montant exact', style: titre),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: primaryColor.withAlpha(20),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          montantTotalFormate,
+                          style:
+                              (isDark ? AppTextStyles.h3Dark : AppTextStyles.h3)
+                                  .copyWith(fontSize: 18),
+                        ),
+                        SelectableText(
+                          'au ${compte.numero}',
+                          style: isDark
+                              ? AppTextStyles.bodyDark
+                              : AppTextStyles.body,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Copier le numéro',
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () => _copier(context, compte.numero),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
+          Text('3. Déclarez votre paiement', style: titre),
+          const SizedBox(height: 12),
+          TextField(
+            controller: referenceController,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: 'Numéro de transaction reçu par SMS',
+              hintText: 'Ex : PP260110.1234.A56789',
+              prefixIcon: const Icon(Icons.receipt_long_outlined, size: 20),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           TextField(
             controller: telephoneController,
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
-              labelText: 'Numéro de téléphone mobile (+223)',
-              hintText: 'Ex: 70 11 22 33',
+              labelText: 'Numéro depuis lequel vous avez payé',
+              hintText: 'Ex : 70 11 22 33',
               prefixIcon: const Icon(Icons.phone_outlined, size: 20),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -151,8 +170,9 @@ class CommandeMobileMoneyForm extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               instructions!,
-              style: (isDark ? AppTextStyles.captionDark : AppTextStyles.caption)
-                  .copyWith(fontSize: 11.5, height: 1.4),
+              style:
+                  (isDark ? AppTextStyles.captionDark : AppTextStyles.caption)
+                      .copyWith(fontSize: 11.5, height: 1.4),
             ),
           ],
         ],

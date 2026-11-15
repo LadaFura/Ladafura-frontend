@@ -222,6 +222,7 @@ class CommandeDetailModel {
   final bool annulable;
   final List<CommandeLigneModel> lignes;
   final String statutPaiement;
+  final String? motifRejetPaiement;
   final int? paiementId;
   final String? referencePaiement;
   final String? methodePaiement;
@@ -245,6 +246,7 @@ class CommandeDetailModel {
     this.annulable = false,
     this.lignes = const [],
     this.statutPaiement = 'EN_ATTENTE',
+    this.motifRejetPaiement,
     this.paiementId,
     this.referencePaiement,
     this.methodePaiement,
@@ -296,7 +298,9 @@ class CommandeDetailModel {
       succes: statutPaiement == 'REUSSI' || statutPaiement == 'EN_ATTENTE',
       message: statutPaiement == 'REUSSI'
           ? 'Votre paiement a été validé avec succès.'
-          : 'Règlement en attente de perception.',
+          : (methodePaiement == 'MOBILE_MONEY'
+              ? 'Paiement en attente de vérification par la pharmacopée.'
+              : 'Règlement en attente de perception.'),
       statutCommande: statut,
     );
   }
@@ -327,6 +331,7 @@ class CommandeDetailModel {
               .toList() ??
           const [],
       statutPaiement: json['statutPaiement']?.toString() ?? 'EN_ATTENTE',
+      motifRejetPaiement: json['motifRejetPaiement']?.toString(),
       paiementId: (json['paiementId'] as num?)?.toInt(),
       referencePaiement: json['referencePaiement']?.toString(),
       methodePaiement: json['methodePaiement']?.toString(),

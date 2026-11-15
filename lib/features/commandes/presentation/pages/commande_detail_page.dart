@@ -8,6 +8,7 @@ import '../../models/commande_model.dart';
 import '../../providers/commande_provider.dart';
 import '../../services/commande_service.dart';
 import '../widgets/commande_detail_header_card.dart';
+import '../widgets/commande_paiement_verification_card.dart';
 import '../widgets/commande_detail_lignes_list.dart';
 import '../widgets/commande_detail_mode_retrait_card.dart';
 import '../widgets/commande_detail_pharmacopee_card.dart';
@@ -135,6 +136,12 @@ class CommandeDetailPage extends ConsumerWidget {
                   // 1. En-tête : Numéro, date, statut et paiement
                   CommandeDetailHeaderCard(commande: cmd),
                   const SizedBox(height: AppDimensions.space16),
+
+                  if (cmd.methodePaiement == 'MOBILE_MONEY' &&
+                      cmd.statut == 'EN_ATTENTE') ...[
+                    CommandePaiementVerificationCard(commande: cmd),
+                    const SizedBox(height: AppDimensions.space16),
+                  ],
 
                   // 2. Timeline moderne
                   CommandeTimelineWidget(

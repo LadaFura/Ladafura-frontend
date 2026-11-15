@@ -16,9 +16,9 @@ import '../widgets/commande_methode_paiement_tile.dart';
 import '../widgets/commande_mobile_money_form.dart';
 import '../widgets/commande_paiement_header.dart';
 
-/// Page de Paiement moderne et sécurisée pour régler une commande.
-/// Règle métier : La commande n'est créée et enregistrée qu'après validation
-/// réussie du paiement. En cas d'échec ou d'abandon, aucune commande n'est créée.
+/// Choix du règlement d'une commande.
+/// Mobile Money : le client paie sur le compte de la pharmacopée puis déclare son
+/// numéro de transaction ; la pharmacopée confirme ensuite la réception.
 class CommandePaiementScreen extends ConsumerStatefulWidget {
   final CommandeDetailModel? commande;
 
@@ -32,14 +32,22 @@ class CommandePaiementScreen extends ConsumerStatefulWidget {
 class _CommandePaiementScreenState
     extends ConsumerState<CommandePaiementScreen> {
   MethodePaiementModel? _selectedMethode;
-  String? _selectedOperateur;
+  int? _selectedCompteId;
   final _telephoneController = TextEditingController();
+  final _referenceController = TextEditingController();
   bool _isProcessing = false;
 
   @override
   void dispose() {
     _telephoneController.dispose();
+    _referenceController.dispose();
     super.dispose();
+  }
+
+  void _signaler(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.warning),
+    );
   }
 
   void _onConfirmerPaiement() async {
@@ -63,20 +71,28 @@ class _CommandePaiementScreenState
         );
         return;
       }
+      if (_selectedCompteId == null) {
+        _signaler('Choisissez le compte sur lequel vous avez payé.');
+        return;
+      }
+      if (_referenceController.text.trim().isEmpty) {
+        _signaler('Saisissez le numéro de transaction reçu par SMS.');
+        return;
+      }
     }
 
     setState(() => _isProcessing = true);
 
     try {
       if (widget.commande != null) {
-        // Rétrocompatibilité : règlement d'une commande déjà créée
+        // Commande déjà créée : nouvelle déclaration, par exemple après un rejet
         final service = ref.read(commandeServiceProvider);
         final paiement = await service.payerCommande(
           commandeId: widget.commande!.id,
           methode: _selectedMethode!.code,
-          operateur: _selectedOperateur,
           telephoneMobileMoney: _telephoneController.text.trim(),
-          simulerSucces: true,
+          compteMobileMoneyId: _selectedCompteId,
+          referenceTransaction: _referenceController.text.trim(),
         );
 
         setState(() => _isProcessing = false);
@@ -91,13 +107,13 @@ class _CommandePaiementScreenState
           );
         }
       } else {
-        // Flux principal : Validation atomique du paiement et enregistrement de la commande
+        // Flux principal : enregistrement de la commande et de la déclaration
         final notifier = ref.read(checkoutProvider.notifier);
         final commandeCreee = await notifier.passerEtPayerCommande(
           methode: _selectedMethode!.code,
-          operateur: _selectedOperateur,
           telephoneMobileMoney: _telephoneController.text.trim(),
-          simulerSucces: true,
+          compteMobileMoneyId: _selectedCompteId,
+          referenceTransaction: _referenceController.text.trim(),
         );
 
         setState(() => _isProcessing = false);
@@ -140,6 +156,11 @@ class _CommandePaiementScreenState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final checkout = ref.watch(checkoutProvider);
     final methodesAsync = ref.watch(methodesPaiementProvider);
+    final pharmacopeeId =
+        widget.commande?.pharmacopeeId ?? checkout.pharmacopeeId;
+    final comptesAsync = pharmacopeeId == null
+        ? const AsyncValue<List<CompteMobileMoneyModel>>.data([])
+        : ref.watch(comptesMobileMoneyProvider(pharmacopeeId));
 
     // Si aucune commande passée et aucun checkout en cours
     if (widget.commande == null && checkout.pharmacopeeId == null) {
@@ -190,13 +211,22 @@ class _CommandePaiementScreenState
         error: (err, _) => Center(
           child: Text('Erreur lors du chargement des moyens de paiement : $err'),
         ),
-        data: (methodes) {
+        data: (toutesMethodes) {
+          if (comptesAsync.isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final comptes =
+              comptesAsync.valueOrNull ?? const <CompteMobileMoneyModel>[];
+          // Le Mobile Money suppose un compte renseigné par la pharmacopée.
+          final methodes = toutesMethodes
+              .where((m) =>
+                  m.disponible && (!m.isMobileMoney || comptes.isNotEmpty))
+              .toList();
+
           if (_selectedMethode == null && methodes.isNotEmpty) {
             _selectedMethode = methodes.first;
-            if (_selectedMethode!.operateurs.isNotEmpty) {
-              _selectedOperateur = _selectedMethode!.operateurs.first;
-            }
           }
+          _selectedCompteId ??= comptes.isNotEmpty ? comptes.first.id : null;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(AppDimensions.space16),
@@ -223,12 +253,7 @@ class _CommandePaiementScreenState
                       methode: m,
                       isSelected: _selectedMethode?.code == m.code,
                       onTap: () {
-                        setState(() {
-                          _selectedMethode = m;
-                          if (m.operateurs.isNotEmpty) {
-                            _selectedOperateur = m.operateurs.first;
-                          }
-                        });
+                        setState(() => _selectedMethode = m);
                       },
                     )),
 
@@ -237,12 +262,14 @@ class _CommandePaiementScreenState
                 // 3. Formulaire spécifique Mobile Money ou Cash
                 if (_selectedMethode?.isMobileMoney ?? false) ...[
                   CommandeMobileMoneyForm(
-                    operateurs: _selectedMethode?.operateurs ?? [],
-                    selectedOperateur: _selectedOperateur,
-                    onOperateurSelected: (op) {
-                      setState(() => _selectedOperateur = op);
+                    comptes: comptes,
+                    selectedCompteId: _selectedCompteId,
+                    onCompteSelected: (id) {
+                      setState(() => _selectedCompteId = id);
                     },
+                    montantTotalFormate: montantTotalFormate,
                     telephoneController: _telephoneController,
+                    referenceController: _referenceController,
                     instructions: _selectedMethode?.instructions,
                   ),
                   const SizedBox(height: AppDimensions.space20),
@@ -257,30 +284,22 @@ class _CommandePaiementScreenState
                 PrimaryButton(
                   label: _selectedMethode?.isCash ?? false
                       ? 'Confirmer le règlement en espèces'
-                      : 'Payer $montantTotalFormate',
-                  icon: Icons.lock_rounded,
+                      : 'J\'ai payé : envoyer ma déclaration',
+                  icon: Icons.check_rounded,
                   isLoading: _isProcessing,
                   onPressed: _onConfirmerPaiement,
                 ),
-                const SizedBox(height: 12),
-                Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.security_rounded,
-                          size: 14,
-                          color: isDark ? Colors.white70 : Colors.grey[600]),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Transaction sécurisée et chiffrée SSL',
-                        style: (isDark
-                                ? AppTextStyles.captionDark
-                                : AppTextStyles.caption)
-                            .copyWith(fontSize: 11),
-                      ),
-                    ],
+                if (_selectedMethode?.isMobileMoney ?? false) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Votre commande sera confirmée après vérification par la pharmacopée.',
+                    textAlign: TextAlign.center,
+                    style: (isDark
+                            ? AppTextStyles.captionDark
+                            : AppTextStyles.caption)
+                        .copyWith(fontSize: 12),
                   ),
-                ),
+                ],
               ],
             ),
           );

@@ -49,8 +49,8 @@ class CommandeService {
     throw Exception("Impossible de générer le récapitulatif");
   }
 
-  /// Valide, règle et enregistre définitivement la commande dans le backend.
-  /// La commande n'est persistée en base qu'après validation réussie du règlement.
+  /// Enregistre la commande. Un paiement Mobile Money reste en attente jusqu'à
+  /// la confirmation de la pharmacopée.
   Future<CommandeDetailModel> passerCommande({
     required int pharmacopeeId,
     required int modeRetraitId,
@@ -60,7 +60,7 @@ class CommandeService {
     String? operateur,
     String? telephoneMobileMoney,
     String? referenceTransaction,
-    bool simulerSucces = true,
+    int? compteMobileMoneyId,
   }) async {
     final response = await _dio.post(
       ApiEndpoints.populationCommandes,
@@ -73,7 +73,7 @@ class CommandeService {
         'operateur': operateur,
         'telephoneMobileMoney': telephoneMobileMoney,
         'referenceTransaction': referenceTransaction,
-        'simulerSucces': simulerSucces,
+        'compteMobileMoneyId': compteMobileMoneyId,
       },
     );
     if ((response.statusCode == 200 || response.statusCode == 201) &&
@@ -137,6 +137,21 @@ class CommandeService {
   }
 
   /// Récupère la liste des méthodes de paiement configurées.
+  /// Comptes Mobile Money à payer ; liste vide si la pharmacopée ne propose pas ce moyen.
+  Future<List<CompteMobileMoneyModel>> getComptesMobileMoney(
+      int pharmacopeeId) async {
+    final response = await _dio.get(
+      ApiEndpoints.populationPaiementsComptesMobileMoney('$pharmacopeeId'),
+    );
+    if (response.statusCode == 200 && response.data is List) {
+      return (response.data as List)
+          .map((e) =>
+              CompteMobileMoneyModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    }
+    return [];
+  }
+
   Future<List<MethodePaiementModel>> getMethodesPaiement() async {
     final response = await _dio.get(ApiEndpoints.populationPaiementsMethodes);
     if (response.statusCode == 200 && response.data != null) {
@@ -156,7 +171,7 @@ class CommandeService {
     String? operateur, // 'ORANGE_MONEY', 'MOOV_MONEY', 'WAVE'
     String? telephoneMobileMoney,
     String? referenceTransaction,
-    bool simulerSucces = true,
+    int? compteMobileMoneyId,
   }) async {
     final response = await _dio.post(
       ApiEndpoints.populationPaiements,
@@ -166,7 +181,7 @@ class CommandeService {
         'operateur': operateur,
         'telephoneMobileMoney': telephoneMobileMoney,
         'referenceTransaction': referenceTransaction,
-        'simulerSucces': simulerSucces,
+        'compteMobileMoneyId': compteMobileMoneyId,
       },
     );
     if (response.statusCode == 200 && response.data != null) {

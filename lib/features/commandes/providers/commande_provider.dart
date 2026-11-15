@@ -14,6 +14,13 @@ final methodesPaiementProvider =
   return await service.getMethodesPaiement();
 });
 
+/// Comptes Mobile Money d'une pharmacopée
+final comptesMobileMoneyProvider = FutureProvider.family<
+    List<CompteMobileMoneyModel>, int>((ref, pharmacopeeId) async {
+  final service = ref.watch(commandeServiceProvider);
+  return await service.getComptesMobileMoney(pharmacopeeId);
+});
+
 /// Modes de retrait proposés par une pharmacopée donnée
 final pharmacopeeRetraitOptionsProvider = FutureProvider.family<
     PharmacopeeRetraitOptionsModel, int>((ref, pharmacopeeId) async {
@@ -147,14 +154,14 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
     }
   }
 
-  /// Valide la commande et son paiement simultanément de façon atomique.
-  /// Si le paiement échoue, aucune commande n'est créée et le panier reste intact.
+  /// Enregistre la commande et la déclaration de paiement en une seule opération.
+  /// Si le serveur refuse, aucune commande n'est créée et le panier reste intact.
   Future<CommandeDetailModel?> passerEtPayerCommande({
     required String methode,
     String? operateur,
     String? telephoneMobileMoney,
     String? referenceTransaction,
-    bool simulerSucces = true,
+    int? compteMobileMoneyId,
   }) async {
     if (state.pharmacopeeId == null || state.selectedModeRetrait == null) {
       state = state.copyWith(
@@ -181,7 +188,7 @@ class CheckoutNotifier extends StateNotifier<CheckoutState> {
         operateur: operateur,
         telephoneMobileMoney: telephoneMobileMoney,
         referenceTransaction: referenceTransaction,
-        simulerSucces: simulerSucces,
+        compteMobileMoneyId: compteMobileMoneyId,
       );
       state = state.copyWith(
         isLoading: false,

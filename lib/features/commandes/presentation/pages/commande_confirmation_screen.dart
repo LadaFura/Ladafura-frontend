@@ -23,6 +23,8 @@ class CommandeConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final aVerifier =
+        paiement.methode == 'MOBILE_MONEY' && paiement.statut == 'EN_ATTENTE';
 
     return Scaffold(
       backgroundColor:
@@ -60,13 +62,16 @@ class CommandeConfirmationScreen extends StatelessWidget {
                   width: 90,
                   height: 90,
                   decoration: BoxDecoration(
-                    color: Colors.green.withAlpha(25),
+                    color: (aVerifier ? AppColors.warning : Colors.green)
+                        .withAlpha(25),
                     shape: BoxShape.circle,
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
-                      Icons.check_circle_rounded,
-                      color: Colors.green,
+                      aVerifier
+                          ? Icons.schedule_rounded
+                          : Icons.check_circle_rounded,
+                      color: aVerifier ? AppColors.warning : Colors.green,
                       size: 64,
                     ),
                   ),
@@ -75,14 +80,16 @@ class CommandeConfirmationScreen extends StatelessWidget {
 
               const SizedBox(height: AppDimensions.space20),
               Text(
-                'Commande confirmée !',
+                aVerifier ? 'Paiement déclaré' : 'Commande confirmée !',
                 style: (isDark ? AppTextStyles.h1Dark : AppTextStyles.h1)
                     .copyWith(fontSize: 24, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                'Merci pour votre confiance. Votre commande a été transmise à la pharmacopée.',
+                aVerifier
+                    ? 'La pharmacopée va vérifier la réception de votre paiement, puis confirmer votre commande. Vous recevrez une notification.'
+                    : 'Merci pour votre confiance. Votre commande a été transmise à la pharmacopée.',
                 style: (isDark ? AppTextStyles.bodyDark : AppTextStyles.body)
                     .copyWith(
                   color: isDark ? Colors.grey[300] : Colors.grey[700],

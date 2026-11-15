@@ -198,6 +198,8 @@ class ApiEndpoints {
   static const String populationPaiements = '/population/paiements';
   static const String populationPaiementsMethodes =
       '/population/paiements/methodes';
+  static String populationPaiementsComptesMobileMoney(String pharmacopeeId) =>
+      '/population/paiements/comptes-mobile-money/$pharmacopeeId';
   static String populationPaiementCommande(String commandeId) =>
       '/population/paiements/commandes/$commandeId';
 

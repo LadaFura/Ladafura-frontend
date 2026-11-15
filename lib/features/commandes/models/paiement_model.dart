@@ -37,6 +37,29 @@ class MethodePaiementModel {
   }
 }
 
+/// Compte Mobile Money d'une pharmacopée, sur lequel le client effectue son paiement.
+///
+/// Conforme au DTO backend `PopulationCompteMobileMoneyResponse.java`.
+class CompteMobileMoneyModel {
+  final int id;
+  final String nom;
+  final String numero;
+
+  const CompteMobileMoneyModel({
+    required this.id,
+    required this.nom,
+    required this.numero,
+  });
+
+  factory CompteMobileMoneyModel.fromJson(Map<String, dynamic> json) {
+    return CompteMobileMoneyModel(
+      id: (json['id'] as num).toInt(),
+      nom: json['nom']?.toString() ?? 'Mobile Money',
+      numero: json['numero']?.toString() ?? '',
+    );
+  }
+}
+
 /// Confirmation et reçu d'une transaction de règlement.
 ///
 /// Conforme au DTO backend `PopulationPaiementResponse.java`.
