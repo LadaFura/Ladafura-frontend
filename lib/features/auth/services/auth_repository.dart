@@ -352,7 +352,7 @@ class AuthRepository {
     }
   }
 
-  /// Synchronise un compte Firebase direct avec MySQL pour la population.
+  /// Synchronise un compte Firebase direct avec la base du backend pour la population.
   Future<UtilisateurModel> _syncPopulationUser(
     String email, {
     String? displayName,
